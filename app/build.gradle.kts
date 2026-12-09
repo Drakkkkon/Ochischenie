@@ -15,22 +15,19 @@ android {
         versionName = "1.0.0"
     }
 
-    val ksFile = System.getenv("KEYSTORE_FILE")
     signingConfigs {
-        if (ksFile != null) {
-            create("release") {
-                storeFile = file(ksFile)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            }
+        create("release") {
+            storeFile = file("release.jks")
+            storePassword = "a263e87fb45e34c0839e4ec4"
+            keyAlias = "moe"
+            keyPassword = "a263e87fb45e34c0839e4ec4"
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (ksFile != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
