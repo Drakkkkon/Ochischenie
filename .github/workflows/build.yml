@@ -29,7 +29,9 @@ jobs:
           name: Moe_ochistka
           path: Moe_ochistka.apk
       - name: Релиз
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: Moe_ochistka.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          gh release create "v$V" Moe_ochistka.apk --title "Моя очистка $V" --notes "Сборка $V" --target "$GITHUB_SHA" \
+            || gh release upload "v$V" Moe_ochistka.apk --clobber
