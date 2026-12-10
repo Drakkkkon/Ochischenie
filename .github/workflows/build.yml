@@ -20,6 +20,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Тесты правил удаления
+        run: gradle --no-daemon testReleaseUnitTest
       - name: Сборка
         run: gradle --no-daemon assembleRelease
       - name: Переименовать APK
