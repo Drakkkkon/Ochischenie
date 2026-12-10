@@ -78,7 +78,7 @@ object Scanner {
         val photos = ArrayList<Item>()
         var count = 0
 
-        fun setRoot(r: File) {
+        fun useRoot(r: File) {
             root = r
             prefix = r.path + "/"
             dl = File(r, "Download").path + "/"
@@ -143,7 +143,7 @@ object Scanner {
         val st = State(progress)
         val rs = roots(ctx)
         for ((i, r) in rs.withIndex()) {
-            st.setRoot(r)
+            st.useRoot(r)
             if (i == 0) addAppCaches(ctx, st)
             scanMessengers(st)
             walk(r, 0, 0, st)
