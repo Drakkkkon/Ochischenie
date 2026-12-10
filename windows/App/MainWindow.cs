@@ -16,7 +16,7 @@ using MoeOchistka.Core;
 
 namespace MoeOchistka;
 
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private static readonly SolidColorBrush Bg = Br("#F3F6FB"), Ink = Br("#14213D"), Muted = Br("#5B6678"),
         Blue = Br("#1F6FEB"), BlueDark = Br("#1257C4"), Line = Br("#EDF1F7"), Pill = Br("#DDE9FD"), White = Br("#FFFFFF");
@@ -54,7 +54,7 @@ public sealed class MainWindow : Window
     private readonly Button _barBtn;
     private readonly List<(Button Btn, TextBlock Label)> _nav = new();
 
-    public MainWindow()
+    public MainWindow(string? mapStart = null)
     {
         Title = "Моя очистка";
         Width = 1020;
@@ -77,7 +77,7 @@ public sealed class MainWindow : Window
         var nav = new Border { Background = White, Padding = new Thickness(12, 20, 12, 12) };
         var navStack = new StackPanel();
         navStack.Children.Add(Text("Моя очистка", 20, Ink, true, new Thickness(12, 4, 12, 22)));
-        var names = new[] { "Обзор", "Мусор", "Дубликаты", "Большие файлы" };
+        var names = new[] { "Обзор", "Мусор", "Дубликаты", "Большие файлы", "Карта диска", "Инструменты" };
         for (int i = 0; i < names.Length; i++)
         {
             int idx = i;
@@ -120,6 +120,24 @@ public sealed class MainWindow : Window
         root.Children.Add(right);
         Content = root;
 
+        Closing += (_, e) =>
+        {
+            if (App.ShouldHideOnClose)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
+        if (mapStart != null)
+        {
+            _tab = 4;
+            _mapPath = mapStart;
+        }
+
+        SizeChanged += (_, e) =>
+        {
+            if (_tab == 4 && _mapNodes != null && Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 30) Render();
+        };
         SourceInitialized += (_, _) => ApplyChrome();
         Loaded += (_, _) =>
         {
@@ -300,6 +318,8 @@ public sealed class MainWindow : Window
         }
 
         if (_tab == 0) RenderOverview();
+        else if (_tab == 4) RenderMap();
+        else if (_tab == 5) RenderTools();
         else RenderReview(_tab == 1 ? Kind.Junk : _tab == 2 ? Kind.Dup : Kind.Big, new[] { "", "Мусор", "Дубликаты", "Большие файлы" }[_tab]);
         UpdateBar();
         _scroll.ScrollToVerticalOffset(y);
@@ -576,7 +596,7 @@ public sealed class MainWindow : Window
 
     private List<Item> SelectedItems()
     {
-        if (_tab == 0) return new List<Item>();
+        if (_tab == 0 || _tab >= 4) return new List<Item>();
         var kind = _tab == 1 ? Kind.Junk : _tab == 2 ? Kind.Dup : Kind.Big;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var res = new List<Item>();
@@ -588,7 +608,7 @@ public sealed class MainWindow : Window
 
     private void UpdateBar()
     {
-        if (_tab == 0 || _scanning)
+        if (_tab == 0 || _tab >= 4 || _scanning)
         {
             _bar.Visibility = Visibility.Collapsed;
             return;
@@ -604,11 +624,26 @@ public sealed class MainWindow : Window
     {
         var items = SelectedItems();
         if (items.Count == 0) return;
+        bool personal = items.Any(i => i.Mode == Mode.Recycle);
         bool recycle = items.Any(i => i.Mode == Mode.EmptyRecycleBin);
-        string msg = $"Объектов: {items.Count}, всего {Format.Size(items.Sum(i => i.Size))}.\n\n" +
-                     "Личные файлы (дубликаты, большие, старые загрузки) попадут в Корзину Windows. " +
-                     "Временные файлы и кэш удаляются сразу" + (recycle ? ", а очистка Корзины необратима" : "") + ".";
-        if (MessageBox.Show(this, msg, "Удалить выбранное?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        bool wipe = false;
+        string head = $"Объектов: {items.Count}, всего {Format.Size(items.Sum(i => i.Size))}.\n\n";
+        if (personal)
+        {
+            var r = MessageBox.Show(this, head +
+                "Личные файлы (дубликаты, большие, старые загрузки) можно отправить в Корзину Windows или затереть.\n\n" +
+                "Да — в Корзину (можно вернуть)\nНет — затереть и удалить навсегда (на SSD и в облачных папках стирание не гарантируется)\nОтмена — ничего не делать\n\n" +
+                "Временные файлы и кэш удаляются сразу" + (recycle ? ", а очистка Корзины необратима." : "."),
+                "Удалить выбранное?", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+            if (r == MessageBoxResult.Cancel) return;
+            wipe = r == MessageBoxResult.No;
+        }
+        else
+        {
+            string msg = head + "Временные файлы и кэш удаляются сразу" + (recycle ? ", а очистка Корзины необратима." : ".");
+            if (MessageBox.Show(this, msg, "Удалить выбранное?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        }
+
         _scanning = true;
         _deleting = true;
         _delDone = 0;
@@ -626,7 +661,7 @@ public sealed class MainWindow : Window
             if (_progressText != null) _progressText.Text = $"Удалено {p.Done} из {p.Total}";
             if (_currentText != null) _currentText.Text = _delCurrent;
         });
-        Task.Run(() => Cleaner.Run(items, _policy.Allowed, _policy.Forbidden, prog)).ContinueWith(t => Dispatcher.Invoke(() =>
+        Task.Run(() => Cleaner.Run(items, _policy.Allowed, _policy.Forbidden, prog, wipe)).ContinueWith(t => Dispatcher.Invoke(() =>
         {
             _scanning = false;
             _deleting = false;

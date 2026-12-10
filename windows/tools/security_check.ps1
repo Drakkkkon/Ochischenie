@@ -29,14 +29,18 @@ if ($vuln -match 'has the following vulnerable packages' -or $vuln2 -match 'has 
 Say ""
 Say "=== 4. Анализ исходников ==="
 $src = Get-ChildItem windows -Recurse -Include *.cs,*.xaml,*.csproj,*.ps1,*.manifest | Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' -and $_.Name -ne 'security_check.ps1' }
-$bad = $src | Select-String -Pattern 'ServerCertificateCustomValidationCallback|ServerCertificateValidationCallback|DangerousAcceptAnyServerCertificateValidator|requireAdministrator|Registry\.|RunAs|\bWebClient\b'
+$reg = $src | Where-Object { $_.Name -ne 'SystemTools.cs' } | Select-String -Pattern 'Registry\.|RegistryKey'
+if ($reg) { $reg | ForEach-Object { Say ("ОШИБКА: реестр вне SystemTools.cs: " + $_.Path + ":" + $_.LineNumber) }; $fail = $true } else { Say "ок: реестр используется только в SystemTools.cs" }
+$regw = $src | Select-String -Pattern 'LocalMachine[^;\r\n]*(CreateSubKey|SetValue|DeleteSubKey|DeleteValue)'
+if ($regw) { $regw | ForEach-Object { Say ("ОШИБКА: запись в HKLM: " + $_.Path + ":" + $_.LineNumber) }; $fail = $true } else { Say "ок: запись в HKLM не используется (только чтение)" }
+$bad = $src | Select-String -Pattern 'ServerCertificateCustomValidationCallback|ServerCertificateValidationCallback|DangerousAcceptAnyServerCertificateValidator|requireAdministrator|RunAs|\bWebClient\b'
 if ($bad) { $bad | ForEach-Object { Say ("ОШИБКА: " + $_.Path + ":" + $_.LineNumber + " " + $_.Line.Trim()) }; $fail = $true } else { Say "ок: нет отключения проверки сертификатов, реестра, повышения прав" }
 $http = $src | Where-Object { $_.FullName -notmatch '\\Tests\\' } | Select-String -Pattern 'http://' | Where-Object { $_.Line -notmatch 'schemas\.microsoft\.com|w3\.org|schemas-microsoft' }
 if ($http) { $http | ForEach-Object { Say ("ОШИБКА: открытый HTTP: " + $_.Path + ":" + $_.LineNumber) }; $fail = $true } else { Say "ок: открытого HTTP нет" }
 $sec = $src | Select-String -Pattern 'ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----'
 if ($sec) { Say "ОШИБКА: найден токен или ключ"; $fail = $true } else { Say "ок: токенов и приватных ключей нет" }
-$proc = $src | Select-String -Pattern 'Process\.Start' | Where-Object { $_.Path -notmatch 'Updater\.cs|Reveal\.cs' }
-if ($proc) { $proc | ForEach-Object { Say ("ОШИБКА: запуск процессов вне Updater: " + $_.Path) }; $fail = $true } else { Say "ок: процессы запускают только модуль обновления и открытие проводника (Reveal.cs)" }
+$proc = $src | Select-String -Pattern 'Process\.Start' | Where-Object { $_.Path -notmatch 'Updater\.cs|Reveal\.cs|SystemTools\.cs' }
+if ($proc) { $proc | ForEach-Object { Say ("ОШИБКА: запуск процессов вне Updater: " + $_.Path) }; $fail = $true } else { Say "ок: процессы запускают только модуль обновления, открытие проводника и штатные средства Windows (SystemTools.cs)" }
 
 Say ""
 if ($fail) { Say "ИТОГ: есть нарушения"; exit 1 } else { Say "ИТОГ: проверки пройдены" }

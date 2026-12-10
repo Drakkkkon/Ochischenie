@@ -128,3 +128,68 @@ public class FormatTests
         Assert.Equal("1,5 ГБ", Format.Size((3L << 30) / 2));
     }
 }
+
+public class MoreCoreTests
+{
+    [Fact]
+    public void TreeMapFillsBoundsWithoutOverlap()
+    {
+        var sizes = new double[] { 600, 300, 200, 100, 50, 0, 25 };
+        var b = new RectD(0, 0, 800, 500);
+        var r = TreeMap.Layout(sizes, b);
+        double area = 0;
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            if (sizes[i] <= 0) { Assert.Equal(0, r[i].W * r[i].H); continue; }
+            Assert.True(r[i].X >= -1e-6 && r[i].Y >= -1e-6 && r[i].X + r[i].W <= 800 + 1e-6 && r[i].Y + r[i].H <= 500 + 1e-6);
+            area += r[i].W * r[i].H;
+        }
+
+        Assert.Equal(800 * 500, area, 3);
+        Assert.True(r[0].W * r[0].H > r[1].W * r[1].H);
+    }
+
+    [Fact]
+    public void WipeRemovesFile()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "moe_test_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var f = Path.Combine(dir, "a.txt");
+        File.WriteAllText(f, "secret");
+        var res = Cleaner.Run(new[] { new Item(f, 6, Mode.Recycle) }, new List<Root> { new Root(dir) }, new List<string>(), null, true);
+        Assert.False(File.Exists(f));
+        Assert.Equal(1, res.Count);
+        Directory.Delete(dir);
+    }
+
+    [Fact]
+    public void CleanerRefusesProtectedAndOutsidePaths()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "moe_test_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var exe = Path.Combine(dir, "a.exe");
+        File.WriteAllText(exe, "x");
+        var res = Cleaner.Run(new[] { new Item(exe, 1, Mode.Delete) }, new List<Root> { new Root(dir) }, new List<string>());
+        Assert.True(File.Exists(exe));
+        Assert.Equal(1, res.Skipped);
+        File.Delete(exe);
+        Directory.Delete(dir);
+    }
+
+    [Fact]
+    public void SettingsRoundTrip()
+    {
+        var old = Settings.FilePath;
+        Settings.FilePath = Path.Combine(Path.GetTempPath(), "moe_set_" + Guid.NewGuid().ToString("N"), "s.json");
+        try
+        {
+            new Settings { Background = true, AutoClean = true }.Save();
+            var s = Settings.Load();
+            Assert.True(s.Background && s.AutoClean);
+        }
+        finally
+        {
+            Settings.FilePath = old;
+        }
+    }
+}

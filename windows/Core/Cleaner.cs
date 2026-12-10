@@ -93,7 +93,31 @@ public static class Cleaner
         }
     }
 
-    public static CleanResult Run(IEnumerable<Item> items, IReadOnlyList<Root> allowed, IReadOnlyList<string> forbidden, IProgress<(int Done, int Total, string Current)>? progress = null)
+    /// <summary>Перезаписывает файл случайными данными один раз и удаляет. На SSD и облачных дисках это не гарантирует стирание.</summary>
+    public static void Wipe(string path)
+    {
+        var attr = File.GetAttributes(path);
+        if (attr.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, FileAttributes.Normal);
+        long len = new FileInfo(path).Length;
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None))
+        {
+            var buf = new byte[1024 * 1024];
+            long left = len;
+            while (left > 0)
+            {
+                System.Security.Cryptography.RandomNumberGenerator.Fill(buf);
+                int n = (int)Math.Min(buf.Length, left);
+                fs.Write(buf, 0, n);
+                left -= n;
+            }
+
+            fs.Flush(true);
+        }
+
+        File.Delete(path);
+    }
+
+    public static CleanResult Run(IEnumerable<Item> items, IReadOnlyList<Root> allowed, IReadOnlyList<string> forbidden, IProgress<(int Done, int Total, string Current)>? progress = null, bool wipe = false)
     {
         var list = items.ToList();
         int idx = 0;
@@ -133,6 +157,9 @@ public static class Cleaner
             {
                 switch (it.Mode)
                 {
+                    case Mode.Recycle when wipe && File.Exists(it.Path):
+                        Wipe(it.Path);
+                        break;
                     case Mode.Recycle:
                         if (File.Exists(it.Path))
                             FileSystem.DeleteFile(it.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);

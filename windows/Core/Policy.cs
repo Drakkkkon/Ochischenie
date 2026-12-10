@@ -64,6 +64,25 @@ public static class Policy
         return false;
     }
 
+    /// <summary>Кэши инструментов разработчика: скачиваются заново при следующей сборке.</summary>
+    public static List<string> DevCachePaths()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new List<string>
+        {
+            Path.Combine(local, "npm-cache"),
+            Path.Combine(local, "pip", "Cache"),
+            Path.Combine(local, "NuGet", "v3-cache"),
+            Path.Combine(local, "NuGet", "plugins-cache"),
+            Path.Combine(local, "Yarn", "Cache"),
+            Path.Combine(local, "pnpm", "store"),
+            Path.Combine(profile, ".gradle", "caches"),
+            Path.Combine(profile, ".m2", "repository"),
+            Path.Combine(profile, ".cargo", "registry", "cache"),
+        };
+    }
+
     public static (List<Root> Allowed, List<string> Forbidden) Defaults()
     {
         string P(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
@@ -83,6 +102,7 @@ public static class Policy
         Add(Path.Combine(local, "Microsoft", "Edge", "User Data"), cacheNames);
         Add(Path.Combine(local, "BraveSoftware", "Brave-Browser", "User Data"), cacheNames);
         Add(Path.Combine(local, "Mozilla", "Firefox", "Profiles"), new[] { "cache2" });
+        foreach (var d in DevCachePaths()) Add(d);
         Add(Path.Combine(profile, "Downloads"));
         Add(P(Environment.SpecialFolder.MyDocuments));
         Add(P(Environment.SpecialFolder.DesktopDirectory));

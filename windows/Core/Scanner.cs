@@ -122,6 +122,7 @@ public static class Scanner
         var temp = new Group("temp", "Временные файлы", "В папке Temp старше суток", Kind.Junk, true);
         var browsers = new Group("browsers", "Кэш браузеров", "Chrome, Edge, Brave, Firefox: восстанавливается сам", Kind.Junk, true);
         var inet = new Group("inet", "Кэш Windows и отчёты о сбоях", "Временные файлы интернета и дампы сбоев", Kind.Junk, true);
+        var dev = new Group("dev", "Кэши разработчика", "npm, pip, NuGet, Gradle, Maven, Yarn, pnpm, Cargo: скачаются заново", Kind.Junk, false);
         var recycle = new Group("recycle", "Корзина", "Очистка Корзины необратима: проверьте её", Kind.Junk, false);
         var oldDl = new Group("olddl", "Старые загрузки", "В «Загрузках» дольше 90 дней, уйдут в Корзину", Kind.Junk, false);
         var dup = new Group("dup", "Дубликаты файлов", "Лишние копии, самый старый файл остаётся; уйдут в Корзину", Kind.Dup, false);
@@ -231,6 +232,25 @@ public static class Scanner
         {
         }
 
+        // Кэши разработчика
+        foreach (var d in Policy.DevCachePaths())
+        {
+            try
+            {
+                if (!Directory.Exists(d)) continue;
+                ct.ThrowIfCancellationRequested();
+                long s = DirSize(d);
+                if (s > 0) dev.Items.Add(new Item(d, s, Mode.Contents));
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         // Корзина
         long rb = RecycleBinSize();
         if (rb > 0) recycle.Items.Add(new Item("::recycle", rb, Mode.EmptyRecycleBin));
@@ -311,7 +331,7 @@ public static class Scanner
 
         big.Items.Sort((a, b) => b.Size.CompareTo(a.Size));
         if (big.Items.Count > 60) big.Items.RemoveRange(60, big.Items.Count - 60);
-        return new[] { temp, browsers, inet, recycle, oldDl, dup, big }.Where(g => g.Items.Count > 0).ToList();
+        return new[] { temp, browsers, inet, dev, recycle, oldDl, dup, big }.Where(g => g.Items.Count > 0).ToList();
     }
 
     /// <summary>Быстрый отсев: хеш первых 64 КБ. Полный хеш считается только для совпавших.</summary>
