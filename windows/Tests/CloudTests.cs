@@ -138,6 +138,19 @@ public class CloudTests
     }
 
     [Fact]
+    public async Task LoopbackIgnoresForeignStateAndKeepsWaiting()
+    {
+        using var rx = new LoopbackReceiver();
+        var wait = rx.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None, "GOOD");
+        using var http = new HttpClient();
+        var bad = await http.GetAsync(rx.RedirectUri + "?code=EVIL&state=BAD");
+        Assert.Equal(HttpStatusCode.NotFound, bad.StatusCode);
+        Assert.False(wait.IsCompleted);
+        await http.GetAsync(rx.RedirectUri + "?code=OK&state=GOOD");
+        Assert.Equal("OK", (await wait)["code"]);
+    }
+
+    [Fact]
     public void TokenParsing()
     {
         var t = OAuthClient.ParseTokens("{\"access_token\":\"a\",\"expires_in\":100}", "old");

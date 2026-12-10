@@ -1,0 +1,12 @@
+/home/claude/ochischenie/windows/Core/bin/Release/net8.0/MoeOchistka.Core.deps.json
+/home/claude/ochischenie/windows/Core/bin/Release/net8.0/MoeOchistka.Core.dll
+/home/claude/ochischenie/windows/Core/bin/Release/net8.0/MoeOchistka.Core.pdb
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.GeneratedMSBuildEditorConfig.editorconfig
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.AssemblyInfoInputs.cache
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.AssemblyInfo.cs
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.csproj.CoreCompileInputs.cache
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.sourcelink.json
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.dll
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/refint/MoeOchistka.Core.dll
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/MoeOchistka.Core.pdb
+/home/claude/ochischenie/windows/Core/obj/Release/net8.0/ref/MoeOchistka.Core.dll

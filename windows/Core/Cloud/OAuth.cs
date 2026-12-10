@@ -60,7 +60,7 @@ public sealed class LoopbackReceiver : IDisposable
         return res;
     }
 
-    public async Task<Dictionary<string, string>> WaitAsync(TimeSpan timeout, CancellationToken ct)
+    public async Task<Dictionary<string, string>> WaitAsync(TimeSpan timeout, CancellationToken ct, string? expectedState = null)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
@@ -93,7 +93,8 @@ public sealed class LoopbackReceiver : IDisposable
             }
 
             var query = ParseRequestLine(first);
-            bool ours = query != null && (query.ContainsKey("code") || query.ContainsKey("error"));
+            bool ours = query != null && (query.ContainsKey("code") || query.ContainsKey("error")) &&
+                        (expectedState == null || (query.TryGetValue("state", out var stt) && stt == expectedState));
             byte[] resp;
             if (ours)
             {

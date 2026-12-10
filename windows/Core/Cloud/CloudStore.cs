@@ -161,7 +161,7 @@ public sealed class CloudSession
         var state = Pkce.NewState();
         using var rx = new LoopbackReceiver();
         await openBrowser(OAuthClient.BuildAuthUrl(clientId.Trim(), rx.RedirectUri, scope, challenge, state));
-        var q = await rx.WaitAsync(timeout, ct);
+        var q = await rx.WaitAsync(timeout, ct, state);
         if (q.TryGetValue("error", out var err)) throw new CloudException("Вход отменён или отклонён: " + err, err);
         if (!q.TryGetValue("state", out var st) || st != state) throw new CloudException("Ответ не совпал с запросом (state). Повторите подключение.");
         if (!q.TryGetValue("code", out var code) || code.Length == 0) throw new CloudException("Google не вернул код.");
