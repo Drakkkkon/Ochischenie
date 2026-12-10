@@ -18,13 +18,13 @@ grep -E "usesCleartextTraffic" /tmp/manifest.txt | grep -qE "=\(type 0x12\)0xfff
 grep -q "targetSdkVersion:'3[4-9]'\|targetSdkVersion:'[4-9][0-9]'" /tmp/badging.txt && echo "ок: targetSdk не ниже 34" || { echo "ОШИБКА: targetSdk ниже 34"; fail=1; }
 
 echo; echo "Запрошенные разрешения:"
-ALLOWED="INTERNET REQUEST_INSTALL_PACKAGES READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE MANAGE_EXTERNAL_STORAGE"
+ALLOWED="INTERNET REQUEST_INSTALL_PACKAGES REQUEST_DELETE_PACKAGES READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE MANAGE_EXTERNAL_STORAGE POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED PACKAGE_USAGE_STATS"
 for p in $(grep -oE "uses-permission: name='[^']+'" /tmp/badging.txt | sed "s/.*name='//;s/'//"); do
   short=${p##*.}
   case " $ALLOWED " in *" $short "*) echo "  разрешено: $short";; *) echo "  ОШИБКА, лишнее разрешение: $p"; fail=1;; esac
 done
 
-echo; echo "Экспортируемые компоненты (должна быть только главная Activity):"
+echo; echo "Экспортируемые компоненты (главная Activity и виджет RingWidget):"
 python3 - "$APK" <<'PY' || fail=1
 import re,subprocess,sys,os
 bt=sorted(os.listdir(os.environ.get('ANDROID_HOME','/usr/local/lib/android/sdk')+'/build-tools'))[-1]
@@ -34,7 +34,7 @@ for m in re.finditer(r'E: (activity|service|receiver|provider)[^\n]*\n((?:\s+(?:
     name=re.search(r'name\([^)]*\)="([^"]+)"',m.group(2))
     exp='exported' in m.group(2) and re.search(r'exported\([^)]*\)=\(type 0x12\)0xffffffff',m.group(2))
     print('  ',m.group(1),name.group(1) if name else '?', 'ЭКСПОРТИРУЕТСЯ' if exp else 'закрыт')
-    if exp and m.group(1)!='activity': bad=1
+    if exp and m.group(1)!='activity' and not (name and name.group(1).endswith('RingWidget')): bad=1
 sys.exit(bad)
 PY
 

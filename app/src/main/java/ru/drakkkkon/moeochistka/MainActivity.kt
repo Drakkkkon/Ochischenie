@@ -27,15 +27,15 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
 
-private val BG = Color.parseColor("#F3F6FB")
-private val INK = Color.parseColor("#14213D")
-private val MUTED = Color.parseColor("#5B6678")
-private val BLUE = Color.parseColor("#1F6FEB")
-private val BLUE_DARK = Color.parseColor("#1257C4")
-private val LINE = Color.parseColor("#EDF1F7")
-private val PILL = Color.parseColor("#DDE9FD")
-private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+internal val BG = Color.parseColor("#F3F6FB")
+internal val INK = Color.parseColor("#14213D")
+internal val MUTED = Color.parseColor("#5B6678")
+internal val BLUE = Color.parseColor("#1F6FEB")
+internal val BLUE_DARK = Color.parseColor("#1257C4")
+internal val LINE = Color.parseColor("#EDF1F7")
+internal val PILL = Color.parseColor("#DDE9FD")
+internal const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+internal const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 fun fmt(b: Long): String {
     val ru = Locale.forLanguageTag("ru")
@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private var downloading = false
     private var updLabel: TextView? = null
     private var checked = false
+    private val tools = Tools(this)
 
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
@@ -70,9 +71,18 @@ class MainActivity : Activity() {
     private lateinit var barBtn: TextView
     private val tabs = ArrayList<Tab>()
 
-    private fun dp(v: Int): Int = Math.round(v * resources.displayMetrics.density)
+    internal fun scrollTop() = scroll.scrollTo(0, 0)
+    internal fun storageInfo(): Scanner.Storage? = storage
+    internal fun refreshStorage() {
+        try {
+            storage = Scanner.storage(this, true)
+        } catch (e: Exception) {
+        }
+    }
 
-    private fun tv(t: String, sp: Float, color: Int, bold: Boolean = false): TextView {
+    internal fun dp(v: Int): Int = Math.round(v * resources.displayMetrics.density)
+
+    internal fun tv(t: String, sp: Float, color: Int, bold: Boolean = false): TextView {
         val v = TextView(this)
         v.text = t
         v.textSize = sp
@@ -81,14 +91,14 @@ class MainActivity : Activity() {
         return v
     }
 
-    private fun shape(color: Int, radiusDp: Int): GradientDrawable {
+    internal fun shape(color: Int, radiusDp: Int): GradientDrawable {
         val d = GradientDrawable()
         d.setColor(color)
         d.cornerRadius = dp(radiusDp).toFloat()
         return d
     }
 
-    private fun lp(w: Int, h: Int, top: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams {
+    internal fun lp(w: Int, h: Int, top: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams {
         val p = LinearLayout.LayoutParams(w, h)
         p.topMargin = dp(top)
         p.bottomMargin = dp(bottom)
@@ -107,6 +117,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (storage == null) storage = Scanner.storage(this, false)
+        tools.invalidate()
+        Thread { Trash.purgeExpired(this) }.start()
         if (hasAccess() && !scanned && !scanning) startScan() else render()
         if (!checked) {
             checked = true
@@ -199,7 +211,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (tab != 0) {
+        if (tab == 4 && tools.sub != null) {
+            tools.sub = null
+            render()
+        } else if (tab != 0) {
             tab = 0
             render()
         } else {
@@ -272,8 +287,8 @@ class MainActivity : Activity() {
         navBg.setColor(Color.WHITE)
         navBg.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         nav.background = navBg
-        val names = listOf("Обзор", "Мусор", "Дубликаты", "Большие")
-        val icons = listOf(R.drawable.ic_overview, R.drawable.ic_trash, R.drawable.ic_copy, R.drawable.ic_file)
+        val names = listOf("Обзор", "Мусор", "Дубликаты", "Большие", "Ещё")
+        val icons = listOf(R.drawable.ic_overview, R.drawable.ic_trash, R.drawable.ic_copy, R.drawable.ic_file, R.drawable.ic_more)
         for (i in names.indices) {
             val box = LinearLayout(this)
             box.orientation = LinearLayout.VERTICAL
@@ -343,7 +358,7 @@ class MainActivity : Activity() {
 
     // ---------- отрисовка ----------
 
-    private fun render() {
+    internal fun render() {
         val y = scroll.scrollY
         content.removeAllViews()
         scanLabel = null
@@ -351,14 +366,15 @@ class MainActivity : Activity() {
             0 -> renderOverview()
             1 -> renderReview(Scanner.KIND_JUNK, "Мусор")
             2 -> renderReview(Scanner.KIND_DUP, "Дубликаты")
-            else -> renderReview(Scanner.KIND_BIG, "Большие файлы")
+            3 -> renderReview(Scanner.KIND_BIG, "Большие файлы")
+            else -> tools.render(content)
         }
         updateNav()
         updateBar()
         scroll.post { scroll.scrollTo(0, y) }
     }
 
-    private fun whiteCard(): LinearLayout {
+    internal fun whiteCard(): LinearLayout {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
         c.background = shape(Color.WHITE, 20)
@@ -438,7 +454,7 @@ class MainActivity : Activity() {
         return wrap
     }
 
-    private fun primaryButton(text: String, bg: Int, fg: Int, onClick: () -> Unit): TextView {
+    internal fun primaryButton(text: String, bg: Int, fg: Int, onClick: () -> Unit): TextView {
         val b = tv(text, 16f, fg, true)
         b.gravity = Gravity.CENTER
         b.background = shape(bg, 26)
@@ -535,7 +551,7 @@ class MainActivity : Activity() {
         for (g in gs) content.addView(groupCard(g), lp(MATCH, WRAP, 0, 12))
     }
 
-    private fun checkBox(checked: Boolean, onToggle: () -> Unit): CheckBox {
+    internal fun checkBox(checked: Boolean, onToggle: () -> Unit): CheckBox {
         val cb = CheckBox(this)
         cb.buttonTintList = ColorStateList.valueOf(BLUE)
         cb.isChecked = checked
@@ -616,7 +632,7 @@ class MainActivity : Activity() {
     }
 
     private fun selectedItems(): List<Scanner.Item> {
-        if (tab == 0) return emptyList()
+        if (tab == 0 || tab == 4) return emptyList()
         val kind = kindOfTab()
         val seen = HashSet<String>()
         val out = ArrayList<Scanner.Item>()
@@ -627,7 +643,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateBar() {
-        if (tab == 0 || !hasAccess() || scanning) {
+        if (tab == 0 || tab == 4 || !hasAccess() || scanning) {
             bar.visibility = View.GONE
             return
         }
@@ -647,19 +663,30 @@ class MainActivity : Activity() {
     private fun confirmDelete() {
         val items = selectedItems()
         if (items.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle("Удалить выбранное?")
-            .setMessage("Объектов: ${items.size}, всего ${fmt(items.sumOf { it.size })}.\nУдаление необратимо: восстановить файлы будет нельзя.")
-            .setPositiveButton("Удалить") { _, _ -> doDelete(items) }
-            .setNegativeButton("Отмена", null)
-            .show()
+        val keep = items.filter { it.trash }
+        val direct = items.size - keep.size
+        val b = AlertDialog.Builder(this).setTitle("Удалить выбранное?")
+        if (keep.isEmpty()) {
+            b.setMessage("Объектов: ${items.size}, всего ${fmt(items.sumOf { it.size })}.\nЭто кэш и временные файлы: они пересоздаются сами.")
+                .setPositiveButton("Удалить") { _, _ -> doDelete(items, true) }
+        } else {
+            b.setMessage(
+                "Объектов: ${items.size}, всего ${fmt(items.sumOf { it.size })}.\n\n" +
+                    "«В корзину»: файлы хранятся 30 дней в корзине приложения (вкладка «Ещё»), их можно вернуть; место освободится после очистки корзины.\n" +
+                    "«Навсегда»: восстановить будет нельзя." +
+                    if (direct > 0) "\nКэш и временные файлы ($direct) удаляются сразу в любом случае." else ""
+            )
+                .setPositiveButton("В корзину") { _, _ -> doDelete(items, false) }
+                .setNeutralButton("Навсегда") { _, _ -> doDelete(items, true) }
+        }
+        b.setNegativeButton("Отмена", null).show()
     }
 
-    private fun doDelete(items: List<Scanner.Item>) {
+    private fun doDelete(items: List<Scanner.Item>, forever: Boolean) {
         scanning = true
         render()
         Thread {
-            val res = Scanner.delete(this, items)
+            val res = Scanner.delete(this, items, forever)
             val st = try {
                 Scanner.storage(this, true)
             } catch (e: Exception) {
@@ -670,7 +697,8 @@ class MainActivity : Activity() {
                 selected.removeAll(res.gone)
                 if (st != null) storage = st
                 scanning = false
-                Toast.makeText(this, "Освобождено: ${fmt(res.bytes)}", Toast.LENGTH_LONG).show()
+                val msg = if (res.toTrash) "В корзине: ${fmt(res.bytes)}. Вернуть или очистить — вкладка «Ещё»" else "Освобождено: ${fmt(res.bytes)}"
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 render()
             }
         }.start()

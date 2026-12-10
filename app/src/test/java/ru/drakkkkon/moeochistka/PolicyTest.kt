@@ -46,4 +46,25 @@ class PolicyTest {
         assertFalse(ok("/storage/emulated/01/x"))
         assertFalse(ok("/storage/emulated/0evil/x"))
     }
+
+    @Test fun messengerMediaAllowedButNotDatabasesOrBackups() {
+        assertTrue(ok("$root/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/a.jpg"))
+        assertTrue(ok("$root/Android/media/org.telegram.messenger/Telegram/Telegram Video/v.mp4"))
+        assertFalse(ok("$root/Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db.crypt14"))
+        assertFalse(ok("$root/Android/media/com.whatsapp/WhatsApp/Backups/x"))
+        assertFalse(ok("$root/Android/media/com.whatsapp"))
+        assertFalse(ok("$root/Android/media/com.bank.app/secret.jpg"))
+        assertFalse(ok("$root/Android/media/com.whatsapp/../com.bank.app/x"))
+    }
+
+    @Test fun secondVolumeIsHandledAndSystemFileTypesAreProtected() {
+        val sd = "/storage/1234-ABCD"
+        val roots = listOf(root, sd)
+        assertTrue(Policy.canDelete("$sd/Download/a.zip", roots, own))
+        assertFalse(Policy.canDelete("$sd/DCIM", roots, own))
+        assertFalse(Policy.canDelete("/storage/9999-FFFF/x.zip", roots, own))
+        assertFalse(Policy.canDelete("$sd/Download/lib.so", roots, own))
+        assertFalse(Policy.canDelete("$root/Download/app.obb", roots, own))
+        assertFalse(Policy.canDelete("$root/Download/data.db", roots, own))
+    }
 }
