@@ -28,10 +28,23 @@ jobs:
         with:
           name: Moe_ochistka
           path: Moe_ochistka.apk
+      - name: Lint
+        run: gradle --no-daemon lintRelease
+      - name: Проверка безопасности
+        run: |
+          set -o pipefail
+          bash tools/security_check.sh Moe_ochistka.apk app/build/reports/lint-results-release.xml 2>&1 | tee security-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-report
+          path: |
+            security-report.txt
+            app/build/reports/lint-results-release.html
       - name: Релиз
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
-          gh release create "v$V" Moe_ochistka.apk --title "Моя очистка $V" --notes "Сборка $V" --target "$GITHUB_SHA" \
-            || gh release upload "v$V" Moe_ochistka.apk --clobber
+          gh release create "v$V" Moe_ochistka.apk security-report.txt --title "Моя очистка $V" --notes "Сборка $V" --target "$GITHUB_SHA" \
+            || gh release upload "v$V" Moe_ochistka.apk security-report.txt --clobber

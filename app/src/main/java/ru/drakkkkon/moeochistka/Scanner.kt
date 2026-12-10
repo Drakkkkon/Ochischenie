@@ -8,6 +8,7 @@ import android.os.StatFs
 import android.provider.MediaStore
 import java.io.File
 import java.io.FileInputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 
 object Scanner {
@@ -117,7 +118,10 @@ object Scanner {
         if (depth > 8) return 0L
         val list = d.listFiles() ?: return 0L
         var s = 0L
-        for (f in list) s += if (f.isDirectory) dirSize(f, depth + 1) else f.length()
+        for (f in list) {
+            if (isLink(f)) continue
+            s += if (f.isDirectory) dirSize(f, depth + 1) else f.length()
+        }
         return s
     }
 
@@ -127,6 +131,10 @@ object Scanner {
         if (list.isEmpty()) return false
         var hasFiles = false
         for (f in list) {
+            if (isLink(f)) {
+                hasFiles = true
+                continue
+            }
             if (f.isDirectory) {
                 if (depth == 0 && f.name == "Android") {
                     hasFiles = true
@@ -218,13 +226,45 @@ object Scanner {
         }
     }
 
+    private fun isLink(f: File): Boolean =
+        try {
+            Files.isSymbolicLink(f.toPath())
+        } catch (e: Exception) {
+            true
+        }
+
+    /** Удаляем только внутри общего хранилища и кэша самого приложения, ссылки не разворачиваем. */
+    private fun allowed(ctx: Context, f: File): Boolean {
+        return try {
+            if (isLink(f)) return false
+            val canon = f.canonicalFile.path
+            val roots = ArrayList<String>()
+            roots.add(Environment.getExternalStorageDirectory().canonicalFile.path)
+            roots.add(ctx.cacheDir.canonicalFile.path)
+            ctx.externalCacheDir?.let { roots.add(it.canonicalFile.path) }
+            roots.any { canon.startsWith("$it/") }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun remove(f: File): Boolean {
+        if (isLink(f)) return f.delete()
+        if (f.isDirectory) {
+            val kids = f.listFiles()
+            if (kids != null) for (k in kids) remove(k)
+        }
+        return f.delete()
+    }
+
     fun delete(ctx: Context, items: List<Item>): DeleteResult {
         var n = 0
         var bytes = 0L
         val gone = HashSet<String>()
         for (x in items) {
+            if (!allowed(ctx, x.file)) continue
             val ok = try {
-                if (x.file.isDirectory) x.file.deleteRecursively() else x.file.delete()
+                remove(x.file)
             } catch (e: Exception) {
                 false
             }

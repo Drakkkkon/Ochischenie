@@ -155,10 +155,17 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val f = Updater.download(this, info) { p -> runOnUiThread { updLabel?.text = "Загрузка: $p%" } }
-                runOnUiThread { updLabel?.text = "Подтвердите установку в окне системы" }
-                Updater.install(this, f)
+                val err = Updater.verify(this, f)
+                if (err != null) {
+                    f.delete()
+                    runOnUiThread { Toast.makeText(this, "Обновление отклонено: $err", Toast.LENGTH_LONG).show() }
+                } else {
+                    runOnUiThread { updLabel?.text = "Подтвердите установку в окне системы" }
+                    Updater.install(this, f)
+                }
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, "Не удалось скачать обновление", Toast.LENGTH_LONG).show() }
+                val msg = if (e is SecurityException) "Обновление отклонено: ${e.message}" else "Не удалось скачать обновление"
+                runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
             }
             runOnUiThread {
                 downloading = false
