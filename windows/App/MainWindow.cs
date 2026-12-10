@@ -77,7 +77,7 @@ public sealed partial class MainWindow : Window
         var nav = new Border { Background = White, Padding = new Thickness(12, 20, 12, 12) };
         var navStack = new StackPanel();
         navStack.Children.Add(Text("Моя очистка", 20, Ink, true, new Thickness(12, 4, 12, 22)));
-        var names = new[] { "Обзор", "Мусор", "Дубликаты", "Большие файлы", "Карта диска", "Инструменты" };
+        var names = new[] { "Обзор", "Мусор", "Дубликаты", "Большие файлы", "Карта диска", "Программы", "Облако", "Инструменты" };
         for (int i = 0; i < names.Length; i++)
         {
             int idx = i;
@@ -319,7 +319,9 @@ public sealed partial class MainWindow : Window
 
         if (_tab == 0) RenderOverview();
         else if (_tab == 4) RenderMap();
-        else if (_tab == 5) RenderTools();
+        else if (_tab == 5) RenderPrograms();
+        else if (_tab == 6) RenderCloud();
+        else if (_tab == 7) RenderTools();
         else RenderReview(_tab == 1 ? Kind.Junk : _tab == 2 ? Kind.Dup : Kind.Big, new[] { "", "Мусор", "Дубликаты", "Большие файлы" }[_tab]);
         UpdateBar();
         _scroll.ScrollToVerticalOffset(y);

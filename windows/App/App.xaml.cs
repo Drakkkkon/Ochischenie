@@ -29,6 +29,7 @@ public partial class App : Application
         if (map != null && !System.IO.Directory.Exists(map)) map = null;
         if (map != null && map.Length == 2 && map[1] == ':') map += "\\";
         if (Cfg.Background || trayArg) StartTray();
+        try { CloudHost.RestartAuto(); } catch (Exception) { }
         if (trayArg && map == null)
         {
             // запуск вместе с Windows: окно не нужно; если значок уже держит другой экземпляр, выходим
@@ -105,6 +106,7 @@ public partial class App : Application
     public static void ExitApp()
     {
         _exiting = true;
+        CloudHost.StopAuto();
         _tray?.Dispose();
         _tray = null;
         Current.Dispatcher.Invoke(() =>
