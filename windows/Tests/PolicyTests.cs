@@ -33,6 +33,12 @@ public class PolicyTests
     [InlineData(@"C:\Users\Test\AppData")]
     [InlineData(@"C:\Users\Test\AppData\Roaming\App\config.json")]
     [InlineData(@"D:\Games\save.dat")]
+    [InlineData(@"C:\Users\Test\Downloads\setup.exe")]
+    [InlineData(@"C:\Users\Test\Documents\lib.dll")]
+    [InlineData(@"C:\Users\Test\AppData\Local\Temp\drv.sys")]
+    [InlineData(@"C:\Users\Test\AppData\Local\Programs\App\a.tmp")]
+    [InlineData(@"C:\$Recycle.Bin\x")]
+    [InlineData(@"C:\System Volume Information\x")]
     [InlineData(@"\\server\share\x.txt")]
     [InlineData("")]
     public void SystemAndForeignPathsAreForbidden(string p) => Assert.False(Ok(p));

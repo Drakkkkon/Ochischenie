@@ -78,7 +78,7 @@ public static class Scanner
     {
         RecurseSubdirectories = true,
         IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Offline
+        AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Hidden | FileAttributes.Offline
                            | (FileAttributes)0x400000 /* RecallOnDataAccess (OneDrive) */
                            | (FileAttributes)0x40000 /* RecallOnOpen */,
     };
@@ -95,6 +95,26 @@ public static class Scanner
         }
 
         return s;
+    }
+
+    /// <summary>Размер папки и самое свежее изменение внутри (время папки само по себе не показывает изменений глубже).</summary>
+    private static (long Size, DateTime Newest) DirStats(string dir)
+    {
+        long s = 0;
+        var newest = DateTime.MinValue;
+        try
+        {
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", Walk))
+            {
+                s += f.Length;
+                if (f.LastWriteTimeUtc > newest) newest = f.LastWriteTimeUtc;
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return (s, newest);
     }
 
     public static List<Group> Scan(IProgress<int>? progress, CancellationToken ct)
@@ -116,9 +136,19 @@ public static class Scanner
             foreach (var e in new DirectoryInfo(t).EnumerateFileSystemInfos())
             {
                 ct.ThrowIfCancellationRequested();
-                if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-                if (now - e.LastWriteTimeUtc < OldTemp) continue;
-                long size = e is FileInfo fi ? fi.Length : DirSize(e.FullName);
+                if (e.Attributes.HasFlag(FileAttributes.ReparsePoint) || e.Attributes.HasFlag(FileAttributes.System) || e.Attributes.HasFlag(FileAttributes.Hidden)) continue;
+                if (e is FileInfo f0 && Policy.IsProtectedFile(f0.Name)) continue;
+                long size;
+                DateTime newest = e.LastWriteTimeUtc;
+                if (e is FileInfo fi) size = fi.Length;
+                else
+                {
+                    var st = DirStats(e.FullName);
+                    size = st.Size;
+                    if (st.Newest > newest) newest = st.Newest;
+                }
+
+                if (now - newest < OldTemp) continue;
                 if (size > 0) temp.Items.Add(new Item(e.FullName, size, Mode.Delete));
             }
         }
@@ -227,6 +257,7 @@ public static class Scanner
                 foreach (var f in new DirectoryInfo(root).EnumerateFiles("*", Walk))
                 {
                     ct.ThrowIfCancellationRequested();
+                    if (Policy.IsProtectedFile(f.Name)) continue;
                     if (!seen.Add(f.FullName)) continue;
                     if (++count % 500 == 0) progress?.Report(count);
                     long len = f.Length;
@@ -252,8 +283,18 @@ public static class Scanner
             ct.ThrowIfCancellationRequested();
             if (hashed > 5L * 1024 * 1024 * 1024) break;
             var byHash = new Dictionary<string, List<FileInfo>>();
+            var quick = new Dictionary<string, List<FileInfo>>();
             foreach (var f in bySize)
             {
+                var q = QuickHash(f.FullName);
+                if (q == null) continue;
+                if (!quick.TryGetValue(q, out var ql)) quick[q] = ql = new List<FileInfo>();
+                ql.Add(f);
+            }
+
+            foreach (var f in quick.Values.Where(l => l.Count > 1).SelectMany(l => l))
+            {
+                ct.ThrowIfCancellationRequested();
                 var h = Hash(f.FullName);
                 if (h == null) continue;
                 hashed += f.Length;
@@ -271,6 +312,22 @@ public static class Scanner
         big.Items.Sort((a, b) => b.Size.CompareTo(a.Size));
         if (big.Items.Count > 60) big.Items.RemoveRange(60, big.Items.Count - 60);
         return new[] { temp, browsers, inet, recycle, oldDl, dup, big }.Where(g => g.Items.Count > 0).ToList();
+    }
+
+    /// <summary>Быстрый отсев: хеш первых 64 КБ. Полный хеш считается только для совпавших.</summary>
+    private static string? QuickHash(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            var buf = new byte[64 * 1024];
+            int n = fs.Read(buf, 0, buf.Length);
+            return Convert.ToHexString(SHA256.HashData(buf.AsSpan(0, n)));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static string? Hash(string path)

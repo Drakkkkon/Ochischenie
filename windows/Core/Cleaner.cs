@@ -12,6 +12,19 @@ public static class Cleaner
 
     private const uint NoConfirmation = 0x1, NoProgressUi = 0x2, NoSound = 0x4;
 
+    private static bool IsSystemOrHidden(string path)
+    {
+        try
+        {
+            var a = File.GetAttributes(path);
+            return a.HasFlag(FileAttributes.System) || (a.HasFlag(FileAttributes.Hidden) && !a.HasFlag(FileAttributes.Directory));
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+    }
+
     private static bool IsLink(string path)
     {
         try
@@ -24,12 +37,38 @@ public static class Cleaner
         }
     }
 
+    /// <summary>Есть ли ссылка (junction/symlink) среди папок между разрешённым корнем и объектом: тогда путь может вести в другое место.</summary>
+    private static bool LinkInChain(string path, IReadOnlyList<Root> allowed)
+    {
+        var full = Policy.Norm(path);
+        var root = allowed.Where(r => Policy.IsUnder(full, r.Path)).OrderByDescending(r => r.Path.Length).FirstOrDefault();
+        if (root == null) return true;
+        var stop = Policy.Norm(root.Path);
+        var dir = Path.GetDirectoryName(full);
+        while (!string.IsNullOrEmpty(dir) && dir.Length > stop.Length)
+        {
+            try
+            {
+                if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)) return true;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+
+            dir = Path.GetDirectoryName(dir);
+        }
+
+        return false;
+    }
+
     /// <summary>Удаляет без перехода по ссылкам (ссылка удаляется сама, а не то, на что она указывает).</summary>
     private static void DeleteTree(string path)
     {
         try
         {
             var attr = File.GetAttributes(path);
+            if (attr.HasFlag(FileAttributes.System)) return;
             if (attr.HasFlag(FileAttributes.ReparsePoint))
             {
                 if (attr.HasFlag(FileAttributes.Directory)) Directory.Delete(path, false);
@@ -84,7 +123,7 @@ public static class Cleaner
                 continue;
             }
 
-            if (!Policy.CanDelete(it.Path, allowed, forbidden) || IsLink(it.Path))
+            if (!Policy.CanDelete(it.Path, allowed, forbidden) || IsLink(it.Path) || LinkInChain(it.Path, allowed) || IsSystemOrHidden(it.Path))
             {
                 skipped++;
                 continue;

@@ -8,6 +8,16 @@ public static class Policy
 {
     private const StringComparison Ci = StringComparison.OrdinalIgnoreCase;
 
+    /// <summary>Исполняемые и системные типы файлов: программа никогда не удаляет их сама.</summary>
+    public static readonly HashSet<string> ProtectedExt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".dll", ".sys", ".drv", ".ocx", ".scr", ".cpl", ".msi", ".msp", ".msix", ".appx", ".com",
+        ".bat", ".cmd", ".ps1", ".vbs", ".lnk", ".efi", ".cat", ".inf", ".mui", ".mum", ".reg", ".ini",
+        ".dat", ".pf", ".nls", ".tlb", ".ax", ".mof", ".manifest",
+    };
+
+    public static bool IsProtectedFile(string path) => ProtectedExt.Contains(Path.GetExtension(path));
+
     public static string Norm(string p) =>
         Path.GetFullPath(p).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
@@ -28,6 +38,8 @@ public static class Policy
         {
             if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
             full = Norm(path);
+            if (full.Length <= 3) return false; // корень диска
+            if (IsProtectedFile(full)) return false;
         }
         catch (Exception)
         {
@@ -78,8 +90,24 @@ public static class Policy
         Add(P(Environment.SpecialFolder.MyVideos));
         Add(P(Environment.SpecialFolder.MyMusic));
 
+        // Корень разрешён только если он не корень диска и не слишком близко к корню (защита от странных значений TEMP)
+        allowed.RemoveAll(r => Norm(r.Path).Length <= 3 || Path.GetPathRoot(Norm(r.Path))!.TrimEnd('\\').Length >= Norm(r.Path).Length
+            || Norm(r.Path).Equals(Norm(profile), Ci) || Norm(r.Path).Equals(Norm(local), Ci));
+
         var forbidden = new List<string>
         {
+            Path.Combine(local, "Microsoft", "WindowsApps"),
+            Path.Combine(local, "Programs"),
+            Path.Combine(local, "Packages"),
+            P(Environment.SpecialFolder.ApplicationData),
+            P(Environment.SpecialFolder.StartMenu),
+            P(Environment.SpecialFolder.Startup),
+            Path.Combine(Path.GetPathRoot(P(Environment.SpecialFolder.Windows)) ?? "C:\\", "System Volume Information"),
+            Path.Combine(Path.GetPathRoot(P(Environment.SpecialFolder.Windows)) ?? "C:\\", "$Recycle.Bin"),
+            Path.Combine(Path.GetPathRoot(P(Environment.SpecialFolder.Windows)) ?? "C:\\", "Recovery"),
+            Path.Combine(Path.GetPathRoot(P(Environment.SpecialFolder.Windows)) ?? "C:\\", "Program Files"),
+            Path.Combine(Path.GetPathRoot(P(Environment.SpecialFolder.Windows)) ?? "C:\\", "Program Files (x86)"),
+            Environment.ProcessPath ?? "",
             P(Environment.SpecialFolder.Windows),
             P(Environment.SpecialFolder.ProgramFiles),
             P(Environment.SpecialFolder.ProgramFilesX86),

@@ -81,6 +81,7 @@ public static class Updater
             int n;
             while ((n = await ins.ReadAsync(buf)) > 0)
             {
+                if (done + n > 300L * 1024 * 1024) throw new SecurityException2("файл слишком большой");
                 await outs.WriteAsync(buf.AsMemory(0, n));
                 sha.TransformBlock(buf, 0, n, null, 0);
                 done += n;
@@ -113,8 +114,10 @@ public static class Updater
         var cur = Environment.ProcessPath ?? throw new InvalidOperationException();
         if (!SafePath(cur) || !SafePath(newExe)) throw new SecurityException2("недопустимые символы в пути");
         var bat = Path.Combine(Path.GetTempPath(), "moe_ochistka_update.bat");
-        File.WriteAllText(bat, "@echo off\r\ntimeout /t 2 /nobreak >nul\r\n" +
-            $"move /y \"{newExe}\" \"{cur}\" >nul\r\nstart \"\" \"{cur}\"\r\ndel \"%~f0\"\r\n");
+        File.WriteAllText(bat, "@echo off\r\nset n=0\r\n:r\r\ntimeout /t 1 /nobreak >nul\r\n" +
+            $"move /y \"{newExe}\" \"{cur}\" >nul 2>&1\r\n" +
+            "if not errorlevel 1 goto ok\r\nset /a n+=1\r\nif %n% LSS 15 goto r\r\n:ok\r\n" +
+            $"start \"\" \"{cur}\"\r\ndel \"%~f0\"\r\n");
         Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"") { CreateNoWindow = true, UseShellExecute = false });
     }
 }
