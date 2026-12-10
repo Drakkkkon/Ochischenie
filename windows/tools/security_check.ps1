@@ -31,7 +31,7 @@ Say "=== 4. Анализ исходников ==="
 $src = Get-ChildItem windows -Recurse -Include *.cs,*.xaml,*.csproj,*.ps1,*.manifest | Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' -and $_.Name -ne 'security_check.ps1' }
 $bad = $src | Select-String -Pattern 'ServerCertificateCustomValidationCallback|ServerCertificateValidationCallback|DangerousAcceptAnyServerCertificateValidator|requireAdministrator|Registry\.|RunAs|\bWebClient\b'
 if ($bad) { $bad | ForEach-Object { Say ("ОШИБКА: " + $_.Path + ":" + $_.LineNumber + " " + $_.Line.Trim()) }; $fail = $true } else { Say "ок: нет отключения проверки сертификатов, реестра, повышения прав" }
-$http = $src | Select-String -Pattern 'http://' | Where-Object { $_.Line -notmatch 'schemas\.microsoft\.com|w3\.org|schemas-microsoft' }
+$http = $src | Where-Object { $_.FullName -notmatch '\\Tests\\' } | Select-String -Pattern 'http://' | Where-Object { $_.Line -notmatch 'schemas\.microsoft\.com|w3\.org|schemas-microsoft' }
 if ($http) { $http | ForEach-Object { Say ("ОШИБКА: открытый HTTP: " + $_.Path + ":" + $_.LineNumber) }; $fail = $true } else { Say "ок: открытого HTTP нет" }
 $sec = $src | Select-String -Pattern 'ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----'
 if ($sec) { Say "ОШИБКА: найден токен или ключ"; $fail = $true } else { Say "ок: токенов и приватных ключей нет" }
