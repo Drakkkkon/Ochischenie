@@ -54,13 +54,16 @@ public static class Cleaner
         }
     }
 
-    public static CleanResult Run(IEnumerable<Item> items, IReadOnlyList<Root> allowed, IReadOnlyList<string> forbidden)
+    public static CleanResult Run(IEnumerable<Item> items, IReadOnlyList<Root> allowed, IReadOnlyList<string> forbidden, IProgress<(int Done, int Total, string Current)>? progress = null)
     {
+        var list = items.ToList();
+        int idx = 0;
         int n = 0, skipped = 0;
         long bytes = 0;
         var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var it in items)
+        foreach (var it in list)
         {
+            progress?.Report((idx++, list.Count, it.Path));
             if (it.Mode == Mode.EmptyRecycleBin)
             {
                 try

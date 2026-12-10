@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -95,6 +96,7 @@ public sealed class MainWindow : Window
             btn.Click += (_, _) =>
             {
                 _tab = idx;
+                _animateNext = true;
                 Render();
                 _scroll.ScrollToTop();
             };
@@ -301,6 +303,52 @@ public sealed class MainWindow : Window
         else RenderReview(_tab == 1 ? Kind.Junk : _tab == 2 ? Kind.Dup : Kind.Big, new[] { "", "Мусор", "Дубликаты", "Большие файлы" }[_tab]);
         UpdateBar();
         _scroll.ScrollToVerticalOffset(y);
+        if (_animateRows != null && !_animateNext) _animateRows = null;
+        if (_animateNext)
+        {
+            _animateNext = false;
+            FadeIn(_content, 0);
+        }
+    }
+
+    private bool _deleting;
+    private ProgressBar? _busyBar;
+    private TextBlock? _currentText;
+    private int _delDone, _delTotal;
+    private string _delCurrent = "";
+
+    private UIElement BusyCard()
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(Text(_deleting ? "Удаление…" : "Сканирование…", 17, Ink, true, new Thickness(0)));
+        _busyBar = new ProgressBar
+        {
+            Height = 8, Minimum = 0, Maximum = 1, Foreground = Blue, Background = Br("#DCE5F3"),
+            BorderThickness = new Thickness(0), Margin = new Thickness(0, 12, 0, 8),
+            IsIndeterminate = !_deleting, Value = _deleting && _delTotal > 0 ? (double)_delDone / _delTotal : 0,
+        };
+        sp.Children.Add(_busyBar);
+        _progressText = Text(_deleting ? $"Удалено {_delDone} из {_delTotal}" : "Просмотрено файлов: 0", 14, Muted, false, new Thickness(0));
+        sp.Children.Add(_progressText);
+        _currentText = Text(_deleting ? _delCurrent : "", 12, Muted, false, new Thickness(0, 4, 0, 0));
+        _currentText.TextTrimming = TextTrimming.CharacterEllipsis;
+        _currentText.TextWrapping = TextWrapping.NoWrap;
+        sp.Children.Add(_currentText);
+        return Card(sp);
+    }
+
+    private bool _animateNext = true;
+    private string? _animateRows;
+
+    private static void FadeIn(UIElement el, int delayMs)
+    {
+        var tt = new TranslateTransform(0, 14);
+        el.RenderTransform = tt;
+        el.Opacity = 0;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var d = TimeSpan.FromMilliseconds(delayMs);
+        el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = d, EasingFunction = ease });
+        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(320)) { BeginTime = d, EasingFunction = ease });
     }
 
     private UIElement UpdateCard(Updater.Info info)
@@ -386,11 +434,7 @@ public sealed class MainWindow : Window
 
         if (_scanning)
         {
-            var sp = new StackPanel();
-            sp.Children.Add(Text("Сканирование…", 17, Ink, true, new Thickness(0)));
-            _progressText = Text("Просмотрено файлов: 0", 14, Muted, false, new Thickness(0, 4, 0, 0));
-            sp.Children.Add(_progressText);
-            _content.Children.Add(Card(sp));
+            _content.Children.Add(BusyCard());
             return;
         }
 
@@ -424,11 +468,7 @@ public sealed class MainWindow : Window
         _content.Children.Add(Text(title, 28, Ink, true, new Thickness(0, 4, 0, 14)));
         if (_scanning)
         {
-            var sp = new StackPanel();
-            sp.Children.Add(Text("Сканирование…", 17, Ink, true, new Thickness(0)));
-            _progressText = Text("Просмотрено файлов: 0", 14, Muted, false, new Thickness(0, 4, 0, 0));
-            sp.Children.Add(_progressText);
-            _content.Children.Add(Card(sp));
+            _content.Children.Add(BusyCard());
             return;
         }
 
@@ -476,6 +516,7 @@ public sealed class MainWindow : Window
         var toggle = MakeButton((open ? "Скрыть · " : "Показать · ") + Format.Size(g.Total), Brushes.Transparent, BlueDark, 36, () =>
         {
             if (!_expanded.Remove(g.Id)) _expanded.Add(g.Id);
+            _animateRows = g.Id;
             Render();
         });
         Grid.SetColumn(toggle, 2);
@@ -484,6 +525,7 @@ public sealed class MainWindow : Window
 
         if (open)
         {
+            int n = 0;
             foreach (var it in g.Items.OrderByDescending(i => i.Size).Take(150))
             {
                 var row = new Grid { Margin = new Thickness(0, 8, 0, 0) };
@@ -505,10 +547,22 @@ public sealed class MainWindow : Window
                 Grid.SetColumn(name, 1);
                 var sz = Text(Format.Size(it.Size), 13, Muted, false, new Thickness(12, 0, 0, 0));
                 Grid.SetColumn(sz, 2);
+                var openBtn = MakeButton("Открыть папку", Pill, BlueDark, 30, () =>
+                {
+                    if (!Reveal.Show(path)) MessageBox.Show(this, "Объект уже не найден.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+                });
+                ((TextBlock)openBtn.Content).FontSize = 12;
+                openBtn.Margin = new Thickness(12, 0, 0, 0);
+                openBtn.Padding = new Thickness(12, 0, 12, 0);
+                Grid.SetColumn(openBtn, 3);
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(c);
                 row.Children.Add(name);
                 row.Children.Add(sz);
+                row.Children.Add(openBtn);
                 panel.Children.Add(row);
+                if (_animateRows == g.Id && n < 20) FadeIn(row, n * 25);
+                n++;
             }
 
             if (g.Items.Count > 150)
@@ -556,10 +610,27 @@ public sealed class MainWindow : Window
                      "Временные файлы и кэш удаляются сразу" + (recycle ? ", а очистка Корзины необратима" : "") + ".";
         if (MessageBox.Show(this, msg, "Удалить выбранное?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _scanning = true;
+        _deleting = true;
+        _delDone = 0;
+        _delTotal = items.Count;
+        _delCurrent = "";
+        _animateNext = true;
         Render();
-        Task.Run(() => Cleaner.Run(items, _policy.Allowed, _policy.Forbidden)).ContinueWith(t => Dispatcher.Invoke(() =>
+        var prog = new Progress<(int Done, int Total, string Current)>(p =>
+        {
+            _delDone = p.Done;
+            _delTotal = p.Total;
+            _delCurrent = p.Current == "::recycle" ? "Корзина Windows" : p.Current;
+            if (_busyBar != null)
+                _busyBar.BeginAnimation(RangeBase.ValueProperty, new DoubleAnimation(p.Total > 0 ? (double)p.Done / p.Total : 0, TimeSpan.FromMilliseconds(250)));
+            if (_progressText != null) _progressText.Text = $"Удалено {p.Done} из {p.Total}";
+            if (_currentText != null) _currentText.Text = _delCurrent;
+        });
+        Task.Run(() => Cleaner.Run(items, _policy.Allowed, _policy.Forbidden, prog)).ContinueWith(t => Dispatcher.Invoke(() =>
         {
             _scanning = false;
+            _deleting = false;
+            _animateNext = true;
             if (t.IsCompletedSuccessfully)
             {
                 var r = t.Result;

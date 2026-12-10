@@ -35,8 +35,8 @@ $http = $src | Where-Object { $_.FullName -notmatch '\\Tests\\' } | Select-Strin
 if ($http) { $http | ForEach-Object { Say ("ОШИБКА: открытый HTTP: " + $_.Path + ":" + $_.LineNumber) }; $fail = $true } else { Say "ок: открытого HTTP нет" }
 $sec = $src | Select-String -Pattern 'ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----'
 if ($sec) { Say "ОШИБКА: найден токен или ключ"; $fail = $true } else { Say "ок: токенов и приватных ключей нет" }
-$proc = $src | Select-String -Pattern 'Process\.Start' | Where-Object { $_.Path -notmatch 'Updater\.cs' }
-if ($proc) { $proc | ForEach-Object { Say ("ОШИБКА: запуск процессов вне Updater: " + $_.Path) }; $fail = $true } else { Say "ок: процессы запускает только модуль обновления" }
+$proc = $src | Select-String -Pattern 'Process\.Start' | Where-Object { $_.Path -notmatch 'Updater\.cs|Reveal\.cs' }
+if ($proc) { $proc | ForEach-Object { Say ("ОШИБКА: запуск процессов вне Updater: " + $_.Path) }; $fail = $true } else { Say "ок: процессы запускают только модуль обновления и открытие проводника (Reveal.cs)" }
 
 Say ""
 if ($fail) { Say "ИТОГ: есть нарушения"; exit 1 } else { Say "ИТОГ: проверки пройдены" }
