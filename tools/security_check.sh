@@ -59,5 +59,12 @@ echo; echo "=== 4. Секреты в исходниках ==="
 if grep -rInE "(ghp_|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----)" --include=*.kt --include=*.kts --include=*.xml --include=*.yml --include=*.sh . 2>/dev/null | grep -v security_check.sh; then echo "ОШИБКА: найден токен или ключ"; fail=1; else echo "ок: токенов и приватных ключей в тексте нет"; fi
 echo "Примечание: файл подписи app/release.jks лежит в репозитории по решению владельца."
 
+echo; echo "=== 5. Облако Google Диск (исходники) ==="
+CLOUD=$(ls app/src/main/java/ru/drakkkkon/moeochistka/Cloud*.kt)
+if grep -nE '"(DELETE|PATCH)"|\.delete\(\)|deleteRecursively' app/src/main/java/ru/drakkkkon/moeochistka/CloudDrive.kt app/src/main/java/ru/drakkkkon/moeochistka/CloudSync.kt app/src/main/java/ru/drakkkkon/moeochistka/CloudRules.kt app/src/main/java/ru/drakkkkon/moeochistka/CloudUi.kt; then echo "ОШИБКА: в коде облака есть удаление или замена"; fail=1; else echo "ок: код загрузки не содержит запросов DELETE/PATCH и удаления файлов"; fi
+if grep -nE 'http://' $CLOUD | grep -v '127\.0\.0\.1'; then echo "ОШИБКА: открытый HTTP в коде облака"; fail=1; else echo "ок: открытого HTTP нет (кроме петли 127.0.0.1 для входа Google)"; fi
+if grep -nE 'TrustManager|HostnameVerifier|setDefaultSSLSocketFactory|SSLContext' $CLOUD app/src/main/java/ru/drakkkkon/moeochistka/*.kt; then echo "ОШИБКА: ослабление проверки сертификатов"; fail=1; else echo "ок: проверка сертификатов не отключается"; fi
+if grep -nE 'Log\.[a-z]\(.*(token|secret|refresh)' -i $CLOUD; then echo "ОШИБКА: секреты в журнале"; fail=1; else echo "ок: секреты не пишутся в журнал"; fi
+
 echo; [ $fail -eq 0 ] && echo "ИТОГ: проверки пройдены" || echo "ИТОГ: есть нарушения"
 exit $fail

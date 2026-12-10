@@ -11,8 +11,8 @@ android {
         applicationId = "ru.drakkkkon.moeochistka"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.1.1"
+        versionCode = 6
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -46,4 +46,5 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }

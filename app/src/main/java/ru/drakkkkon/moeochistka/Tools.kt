@@ -21,8 +21,9 @@ import java.io.File
 class Tools(private val a: MainActivity) {
     var sub: String? = null
 
-    private var apps: List<AppsInfo.App>? = null
-    private var appsLoading = false
+    private val appsUi = AppsUi(a)
+    private val mapUi = MapUi(a)
+    private val cloudUi = CloudUi(a)
     private var growth: Growth.Report? = null
     private var growthLoading = false
     private var cands: List<File>? = null
@@ -32,7 +33,8 @@ class Tools(private val a: MainActivity) {
     private var cForever = false
 
     fun invalidate() {
-        apps = null
+        appsUi.invalidate()
+        mapUi.invalidate()
         cands = null
     }
 
@@ -48,7 +50,9 @@ class Tools(private val a: MainActivity) {
         }
         when (sub) {
             "trash" -> trash(content)
-            "apps" -> appsScreen(content)
+            "apps" -> appsUi.render(content)
+            "map" -> mapUi.render(content)
+            "cloud" -> cloudUi.render(content)
             "growth" -> growthScreen(content)
             "compress" -> compress(content)
             "schedule" -> schedule(content)
@@ -84,7 +88,9 @@ class Tools(private val a: MainActivity) {
         title(content, "Ещё", "Дополнительные инструменты. Всё работает на устройстве.")
         val items = listOf(
             Triple("trash", "Корзина приложения", "Удалённые файлы хранятся 30 дней и возвращаются на место"),
-            Triple("apps", "Редко используемые приложения", "Что давно не запускали и сколько оно занимает"),
+            Triple("map", "Карта памяти", "Круговая диаграмма: что и где занимает место, с описанием"),
+            Triple("apps", "Приложения", "Поиск, реальный размер и удаление с вашего согласия"),
+            Triple("cloud", "Облако: Google Диск", "Выгрузка папки, автозагрузка новых файлов и сверка с облаком"),
             Triple("growth", "Что занимает всё больше места", "Рост папок с прошлой проверки"),
             Triple("compress", "Сжатие фото", "Пережать тяжёлые JPEG без заметной потери качества"),
             Triple("schedule", "Проверка по расписанию и виджет", "Раз в неделю уведомление, ничего не удаляется само")
@@ -178,68 +184,6 @@ class Tools(private val a: MainActivity) {
     }
 
     // ---------- приложения ----------
-
-    private fun appsScreen(content: LinearLayout) {
-        title(content, "Редко используемые приложения", "Только установленные вами. Сверху те, что дольше всего не запускались. Удаляет система после вашего подтверждения.")
-        if (!AppsInfo.hasUsageAccess(a)) {
-            val c = a.whiteCard()
-            c.setPadding(a.dp(18), a.dp(16), a.dp(18), a.dp(16))
-            c.addView(a.tv("Нужен доступ к статистике использования", 15f, INK, true))
-            c.addView(a.tv("Без него неизвестно, когда приложения запускались. Разрешение даётся в системных настройках, данные не уходят с телефона.", 13f, MUTED), a.lp(MATCH, WRAP, 4, 10))
-            c.addView(a.primaryButton("Открыть настройки", BLUE, Color.WHITE) {
-                try {
-                    a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                } catch (e: Exception) {
-                    Toast.makeText(a, "Не удалось открыть настройки", Toast.LENGTH_SHORT).show()
-                }
-            }, a.lp(MATCH, a.dp(46)))
-            content.addView(c, a.lp(MATCH, WRAP, 0, 12))
-        }
-        val list = apps
-        if (list == null) {
-            if (!appsLoading) {
-                appsLoading = true
-                Thread {
-                    val r = try {
-                        AppsInfo.load(a)
-                    } catch (e: Exception) {
-                        emptyList()
-                    }
-                    a.runOnUiThread {
-                        apps = r
-                        appsLoading = false
-                        a.render()
-                    }
-                }.start()
-            }
-            notice(content, "Загрузка…", "")
-            return
-        }
-        val now = System.currentTimeMillis()
-        for (app in list.take(80)) {
-            val c = a.whiteCard()
-            c.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12))
-            val row = LinearLayout(a)
-            row.gravity = Gravity.CENTER_VERTICAL
-            val col = LinearLayout(a)
-            col.orientation = LinearLayout.VERTICAL
-            col.addView(a.tv(app.label, 15f, INK, true))
-            val used = if (app.lastUsed == 0L) "не запускалось за год или нет данных" else "запускалось ${(now - app.lastUsed) / 86_400_000L} дн. назад"
-            col.addView(a.tv("${fmt(app.size)} · $used", 12f, MUTED))
-            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(smallButton("Удалить") {
-                try {
-                    a.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}")))
-                } catch (e: Exception) {
-                    Toast.makeText(a, "Не удалось открыть удаление", Toast.LENGTH_SHORT).show()
-                }
-            })
-            c.addView(row)
-            content.addView(c, a.lp(MATCH, WRAP, 0, 8))
-        }
-        if (list.isEmpty()) notice(content, "Приложений не найдено", "")
-        else content.addView(a.tv("Размер — это файлы самого приложения; данные и кэш не учтены.", 12f, MUTED), a.lp(MATCH, WRAP, 4))
-    }
 
     // ---------- рост папок ----------
 
