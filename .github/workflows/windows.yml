@@ -1,0 +1,49 @@
+name: Build Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Тесты правил удаления и обновления
+        run: dotnet test windows/Tests/MoeOchistka.Tests.csproj -c Release
+      - name: Сборка одного exe
+        run: >
+          dotnet publish windows/App/MoeOchistka.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=none -o out
+      - name: Проверка безопасности
+        shell: pwsh
+        run: |
+          pwsh -File windows/tools/security_check.ps1 -Exe out/Moe_ochistka.exe 2>&1 | Tee-Object -FilePath windows-security-report.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-build
+          path: |
+            out/Moe_ochistka.exe
+            windows-security-report.txt
+      - name: Релиз (предварительный, чтобы не мешать обновлению Android)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $csproj = Get-Content windows/App/MoeOchistka.csproj -Raw
+          $null = $csproj -match '<Version>([^<]+)</Version>'
+          $V = $Matches[1]
+          gh release create "win-v$V" out/Moe_ochistka.exe windows-security-report.txt --title "Моя очистка для Windows $V" --notes "Сборка для Windows 10/11 x64, один exe без установки." --prerelease --target $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { gh release upload "win-v$V" out/Moe_ochistka.exe windows-security-report.txt --clobber }
