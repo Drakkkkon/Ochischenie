@@ -32,7 +32,7 @@ out=subprocess.run([os.environ.get('ANDROID_HOME','/usr/local/lib/android/sdk')+
 bad=0
 for m in re.finditer(r'E: (activity|service|receiver|provider)[^\n]*\n((?:\s+(?:A:|E: intent-filter)[^\n]*\n)+)',out):
     name=re.search(r'name\([^)]*\)="([^"]+)"',m.group(2))
-    exp='exported' in m.group(2) and re.search(r'exported\([^)]*\)=\(type 0x12\)0xffffffff',m.group(2))
+    exp='exported' in m.group(2) and re.search(r'exported\([^)]*\)=(true|\(type 0x12\)0xffffffff)',m.group(2))
     print('  ',m.group(1),name.group(1) if name else '?', 'ЭКСПОРТИРУЕТСЯ' if exp else 'закрыт')
     if exp and m.group(1)!='activity' and not (name and name.group(1).endswith('RingWidget')): bad=1
 sys.exit(bad)

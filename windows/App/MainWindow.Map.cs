@@ -72,8 +72,8 @@ public sealed partial class MainWindow
         }
 
         Add("Моя папка", () => MapGo(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
-        var parent = Directory.GetParent(_mapPath.TrimEnd('\\'));
-        if (parent != null) Add("‹ Вверх", () => MapGo(parent.FullName));
+        var parentPath = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_mapPath));
+        if (!string.IsNullOrEmpty(parentPath)) Add("‹ Вверх", () => MapGo(parentPath));
         var cur = _mapPath;
         Add("Открыть в проводнике", () => Reveal.Show(cur));
         _content.Children.Add(row);

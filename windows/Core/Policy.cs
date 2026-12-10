@@ -78,7 +78,6 @@ public static class Policy
             Path.Combine(local, "Yarn", "Cache"),
             Path.Combine(local, "pnpm", "store"),
             Path.Combine(profile, ".gradle", "caches"),
-            Path.Combine(profile, ".m2", "repository"),
             Path.Combine(profile, ".cargo", "registry", "cache"),
         };
     }

@@ -42,7 +42,10 @@ class RingWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.used, fmt(used))
             v.setTextViewText(R.id.sub, "из ${fmt(total)}")
             v.setOnClickPendingIntent(R.id.root, pi)
-            mgr.updateAppWidget(id, v)
+            try {
+                mgr.updateAppWidget(id, v)
+            } catch (e: Exception) {
+            }
         }
     }
 }

@@ -122,7 +122,7 @@ public static class Scanner
         var temp = new Group("temp", "Временные файлы", "В папке Temp старше суток", Kind.Junk, true);
         var browsers = new Group("browsers", "Кэш браузеров", "Chrome, Edge, Brave, Firefox: восстанавливается сам", Kind.Junk, true);
         var inet = new Group("inet", "Кэш Windows и отчёты о сбоях", "Временные файлы интернета и дампы сбоев", Kind.Junk, true);
-        var dev = new Group("dev", "Кэши разработчика", "npm, pip, NuGet, Gradle, Maven, Yarn, pnpm, Cargo: скачаются заново", Kind.Junk, false);
+        var dev = new Group("dev", "Кэши разработчика", "npm, pip, NuGet, Gradle, Yarn, pnpm, Cargo: скачаются заново", Kind.Junk, false);
         var recycle = new Group("recycle", "Корзина", "Очистка Корзины необратима: проверьте её", Kind.Junk, false);
         var oldDl = new Group("olddl", "Старые загрузки", "В «Загрузках» дольше 90 дней, уйдут в Корзину", Kind.Junk, false);
         var dup = new Group("dup", "Дубликаты файлов", "Лишние копии, самый старый файл остаётся; уйдут в Корзину", Kind.Dup, false);

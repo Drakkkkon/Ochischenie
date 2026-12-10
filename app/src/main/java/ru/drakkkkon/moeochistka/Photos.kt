@@ -68,6 +68,7 @@ object Photos {
     fun compress(ctx: Context, f: File, forever: Boolean): Long {
         var tmp: File? = null
         var side: File? = null
+        if (!Scanner.Guard(ctx).ok(f) || !f.isFile) return -1
         try {
             val before = f.length()
             val o = BitmapFactory.Options()

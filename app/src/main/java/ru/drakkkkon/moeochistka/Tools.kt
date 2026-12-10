@@ -393,7 +393,7 @@ class Tools(private val a: MainActivity) {
         if (depth > 8) return
         val list = d.listFiles() ?: return
         for (f in list) {
-            if (f.name.startsWith(".")) continue
+            if (f.name.startsWith(".") || Scanner.isLink(f)) continue
             if (f.isDirectory) collect(f, depth + 1, out)
             else if (f.length() >= 3_000_000L) {
                 val e = f.name.substringAfterLast('.', "").lowercase()

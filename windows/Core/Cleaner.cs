@@ -162,9 +162,9 @@ public static class Cleaner
                         break;
                     case Mode.Recycle:
                         if (File.Exists(it.Path))
-                            FileSystem.DeleteFile(it.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                            FileSystem.DeleteFile(it.Path, UIOption.AllDialogs, RecycleOption.SendToRecycleBin);
                         else if (Directory.Exists(it.Path))
-                            FileSystem.DeleteDirectory(it.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                            FileSystem.DeleteDirectory(it.Path, UIOption.AllDialogs, RecycleOption.SendToRecycleBin);
                         break;
                     case Mode.Contents:
                         if (Directory.Exists(it.Path))

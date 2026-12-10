@@ -398,24 +398,35 @@ object Scanner {
         }
     }
 
-    private fun isLink(f: File): Boolean =
+    internal fun isLink(f: File): Boolean =
         try {
             Files.isSymbolicLink(f.toPath())
         } catch (e: Exception) {
             true
         }
 
-    /** Удаляем только по правилам Policy: общее хранилище без системных папок, медиа мессенджеров и кэш самого приложения. */
-    private fun allowed(ctx: Context, f: File): Boolean {
-        return try {
-            if (isLink(f)) return false
-            val own = ArrayList<String>()
-            own.add(ctx.cacheDir.canonicalFile.path)
-            ctx.externalCacheDir?.let { own.add(it.canonicalFile.path) }
-            Policy.canDelete(f.canonicalFile.path, roots(ctx).map { it.canonicalPath }, own)
+    /** Проверка «можно ли трогать файл» по правилам Policy. Корни хранилищ считаются один раз. */
+    class Guard(ctx: Context) {
+        private val roots: List<String> = try {
+            roots(ctx).map { it.canonicalPath }
         } catch (e: Exception) {
-            false
+            emptyList()
         }
+        private val own: List<String> = try {
+            val l = ArrayList<String>()
+            l.add(ctx.cacheDir.canonicalFile.path)
+            ctx.externalCacheDir?.let { l.add(it.canonicalFile.path) }
+            l
+        } catch (e: Exception) {
+            emptyList()
+        }
+
+        fun ok(f: File): Boolean =
+            try {
+                !isLink(f) && Policy.canDelete(f.canonicalFile.path, roots, own)
+            } catch (e: Exception) {
+                false
+            }
     }
 
     private fun remove(f: File, keepSelf: Boolean): Boolean {
@@ -433,8 +444,9 @@ object Scanner {
         var bytes = 0L
         var movedToTrash = false
         val gone = HashSet<String>()
+        val guard = Guard(ctx)
         for (x in items) {
-            if (!allowed(ctx, x.file)) continue
+            if (!guard.ok(x.file)) continue
             val useTrash = x.trash && !forever && x.file.isFile
             val ok = try {
                 if (useTrash) Trash.moveIn(ctx, x.file) else remove(x.file, x.keepDir)

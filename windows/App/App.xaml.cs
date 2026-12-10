@@ -23,12 +23,20 @@ public partial class App : Application
         for (int i = 0; i < e.Args.Length; i++)
         {
             if (e.Args[i] == "--tray") trayArg = true;
-            else if (e.Args[i] == "--map" && i + 1 < e.Args.Length) map = e.Args[++i];
+            else if (e.Args[i] == "--map" && i + 1 < e.Args.Length) map = e.Args[++i].TrimEnd('"');
         }
 
+        if (map != null && !System.IO.Directory.Exists(map)) map = null;
+        if (map != null && map.Length == 2 && map[1] == ':') map += "\\";
         if (Cfg.Background || trayArg) StartTray();
-        if (!(trayArg && HasTray)) ShowMain(map);
-        else if (!HasTray) ShowMain(null);
+        if (trayArg && map == null)
+        {
+            // запуск вместе с Windows: окно не нужно; если значок уже держит другой экземпляр, выходим
+            if (!HasTray) Shutdown();
+            return;
+        }
+
+        ShowMain(map);
     }
 
     private static void StartTray()
