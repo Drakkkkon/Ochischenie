@@ -26,7 +26,6 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "OCHISTKA_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-java@v4
@@ -40,12 +39,21 @@ jobs:
         run: gradle --no-daemon testReleaseUnitTest
       - name: Сборка
         if: steps.key.outputs.ready == 'true'
-        env:
-          OCHISTKA_KEY_PASSWORD: ${{ secrets.OCHISTKA_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
-      - name: Переименовать APK
+      - name: Подпись (новый ключ + цепочка ротации от старого)
         if: steps.key.outputs.ready == 'true'
-        run: cp app/build/outputs/apk/release/app-release.apk Moe_ochistka.apk
+        env:
+          KP: ${{ secrets.OCHISTKA_KEY_PASSWORD }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          KS="$RUNNER_TEMP/release.jks"
+          "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$KS" --ks-key-alias moe --ks-pass env:KP \
+            --next-signer --ks "$KS" --ks-key-alias ochistka2 --ks-pass env:KP \
+            --lineage signing/lineage.bin --rotation-min-sdk-version 28 \
+            --out Moe_ochistka.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$KS" Moe_ochistka.apk.idsig
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.ready == 'true'
         with:

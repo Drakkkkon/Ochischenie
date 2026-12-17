@@ -11,27 +11,15 @@ android {
         applicationId = "ru.drakkkkon.moeochistka"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.2.1"
     }
 
-    // Ключ подписи и пароль приходят из GitHub Secrets, в репозитории их нет.
-    signingConfigs {
-        val keystorePath = System.getenv("OCHISTKA_KEYSTORE_FILE")
-        if (!keystorePath.isNullOrBlank()) {
-            create("release") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("OCHISTKA_KEY_PASSWORD")
-                keyAlias = "moe"
-                keyPassword = System.getenv("OCHISTKA_KEY_PASSWORD")
-            }
-        }
-    }
-
+    // Подпись делается после сборки, в .github/workflows/build.yml (ротация ключа требует apksigner).
+    // Ключи приходят из GitHub Secrets, в репозитории их нет.
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release")
         }
     }
 
