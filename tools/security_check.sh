@@ -57,7 +57,7 @@ PY
 
 echo; echo "=== 4. Секреты в исходниках ==="
 if grep -rInE "(ghp_|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY-----)" --include=*.kt --include=*.kts --include=*.xml --include=*.yml --include=*.sh . 2>/dev/null | grep -v security_check.sh; then echo "ОШИБКА: найден токен или ключ"; fail=1; else echo "ок: токенов и приватных ключей в тексте нет"; fi
-echo "Примечание: файл подписи app/release.jks лежит в репозитории по решению владельца."
+if git ls-files 2>/dev/null | grep -iE '\.(jks|keystore|p12)$'; then echo "ОШИБКА: файл ключа подписи лежит в репозитории"; fail=1; else echo "ок: файлов ключей подписи в репозитории нет"; fi
 
 echo; echo "=== 5. Облако Google Диск (исходники) ==="
 CLOUD=$(ls app/src/main/java/ru/drakkkkon/moeochistka/Cloud*.kt)

@@ -15,19 +15,23 @@ android {
         versionName = "1.2.0"
     }
 
+    // Ключ подписи и пароль приходят из GitHub Secrets, в репозитории их нет.
     signingConfigs {
-        create("release") {
-            storeFile = file("release.jks")
-            storePassword = "a263e87fb45e34c0839e4ec4"
-            keyAlias = "moe"
-            keyPassword = "a263e87fb45e34c0839e4ec4"
+        val keystorePath = System.getenv("OCHISTKA_KEYSTORE_FILE")
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("OCHISTKA_KEY_PASSWORD")
+                keyAlias = "moe"
+                keyPassword = System.getenv("OCHISTKA_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

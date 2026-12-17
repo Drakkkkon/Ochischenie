@@ -2,3 +2,9 @@
 build/
 local.properties
 .idea/
+
+# ключи подписи никогда не коммитить
+*.jks
+*.keystore
+*.p12
+*_PRIVATE.txt

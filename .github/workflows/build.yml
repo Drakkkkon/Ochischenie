@@ -16,6 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Ключ подписи из GitHub Secrets
+        id: key
+        env:
+          KEY_B64: ${{ secrets.OCHISTKA_KEY_B64 }}
+        run: |
+          if [ -z "$KEY_B64" ]; then
+            echo "::warning::Секрет OCHISTKA_KEY_B64 не задан: запущу только тесты, APK и релиз пропущены."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "OCHISTKA_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,27 +39,35 @@ jobs:
       - name: Тесты правил удаления
         run: gradle --no-daemon testReleaseUnitTest
       - name: Сборка
+        if: steps.key.outputs.ready == 'true'
+        env:
+          OCHISTKA_KEY_PASSWORD: ${{ secrets.OCHISTKA_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
       - name: Переименовать APK
+        if: steps.key.outputs.ready == 'true'
         run: cp app/build/outputs/apk/release/app-release.apk Moe_ochistka.apk
       - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.ready == 'true'
         with:
           name: Moe_ochistka
           path: Moe_ochistka.apk
       - name: Lint
+        if: steps.key.outputs.ready == 'true'
         run: gradle --no-daemon lintRelease
       - name: Проверка безопасности
+        if: steps.key.outputs.ready == 'true'
         run: |
           set -o pipefail
           bash tools/security_check.sh Moe_ochistka.apk app/build/reports/lint-results-release.xml 2>&1 | tee security-report.txt
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.key.outputs.ready == 'true'
         with:
           name: security-report
           path: |
             security-report.txt
             app/build/reports/lint-results-release.html
       - name: Релиз
+        if: steps.key.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
